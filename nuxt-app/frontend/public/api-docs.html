@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>คู่มือ API | Assessment Hub</title>
+  <style>
+    :root{font-family:"Segoe UI",sans-serif;color:#29263c;background:#f7f8fc}body{max-width:980px;margin:40px auto;padding:0 20px;line-height:1.65}a{color:#6b5ed1}h1{font-size:28px}h2{margin-top:30px;font-size:19px}.muted{color:#77758d}section{padding:18px 20px;margin:14px 0;border:1px solid #e8e7f0;border-radius:12px;background:#fff}code,pre{font-family:Consolas,monospace}code{padding:2px 5px;border-radius:4px;background:#f2f0fa}pre{overflow:auto;padding:12px;border-radius:8px;background:#f6f5fa;font-size:13px}.method{display:inline-block;min-width:52px;color:#6256c4;font-weight:700}li{margin:8px 0}@media(max-width:600px){body{margin:20px auto;padding:0 14px}h1{font-size:23px}section{padding:14px}}
+  </style>
+</head>
+<body>
+  <p><a href="/">← กลับหน้าหลัก</a></p>
+  <h1>คู่มือ REST API</h1>
+  <p class="muted">Base URL สำหรับพัฒนา: <code>http://localhost:4000</code></p>
+  <p>Response ปกติอยู่ในรูป <code>{ "status": "success|error", "message": "...", "data": ... }</code>
+  ยกเว้น API ดาวน์โหลดไฟล์ที่ส่งเนื้อหาไฟล์โดยตรง ทุก API ที่ระบุว่าต้อง Login ใช้ HttpOnly cookie จาก Login</p>
+
+  <section>
+    <h2>เข้าสู่ระบบและสิทธิ์</h2>
+    <ul>
+      <li><span class="method">POST</span> <code>/auth/login</code> — Public; JSON body: <code>username</code>, <code>password</code>. คืน JWT ที่ลงนาม HS256 ใน HttpOnly cookie อายุ 8 ชั่วโมง; จำกัด 10 ครั้งต่อ 15 นาที</li>
+      <li><span class="method">GET</span> <code>/auth/me</code> — ตรวจสอบ cookie; <code>data</code> เป็นผู้ใช้ปัจจุบันหรือ <code>null</code> เมื่อยังไม่เข้าสู่ระบบ</li>
+      <li><span class="method">POST</span> <code>/auth/logout</code> — ล้าง cookie</li>
+      <li><span class="method">POST</span> <code>/auth/change-password</code> — Login; JSON body: <code>password</code> (อย่างน้อย 12 ตัวอักษร)</li>
+      <li>เส้นทางประเมินและไฟล์ทั้งหมดต้องส่ง cookie ที่ได้จาก Login; หากไม่มีสิทธิ์จะได้ HTTP 401</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>บัญชีและบทบาท</h2>
+    <ul>
+      <li><code>admin</code> — จัดการบัญชี, แบบประเมิน, หัวข้อ, ตัวชี้วัด และมอบหมายกรรมการ</li>
+      <li><code>teacher</code> — ดูงานของตน, บันทึกการประเมินตนเองและแนบหลักฐาน</li>
+      <li><code>committee</code> — ดูงานที่ได้รับมอบหมาย, บันทึกร่างคะแนน, แนบลายเซ็นและยืนยันผล</li>
+    </ul>
+    <p class="muted">รหัสผ่านเก็บเป็น scrypt hash; ผู้ใช้ที่ได้รหัสผ่านชั่วคราวต้องเปลี่ยนรหัสผ่านก่อนใช้งาน</p>
+  </section>
+
+  <section>
+    <h2>แบบประเมินและบัญชี</h2>
+    <ul>
+      <li><span class="method">GET</span> <code>/assessments?search=คำค้น&amp;status=กำลังประเมิน</code> — Query ทั้งสองค่าเป็นตัวเลือก</li>
+      <li><span class="method">GET</span> <code>/assessments/:id</code> — Path <code>id</code> ต้องเป็นจำนวนเต็มบวก</li>
+      <li><span class="method">GET</span> <code>/users/assignees</code> — Admin; คืนรายชื่อครู/กรรมการที่ใช้งานได้</li>
+      <li><span class="method">GET</span> <code>/users</code> — Admin; คืนบัญชีผู้ใช้ทั้งหมด</li>
+      <li><span class="method">POST</span> <code>/users</code> — Admin; JSON body: <code>username</code>, <code>fullName</code>, <code>email</code>, <code>role</code> (<code>teacher</code>/<code>committee</code>), optional <code>phone</code>, <code>jobTitle</code>, <code>department</code></li>
+      <li><span class="method">POST</span> <code>/users/:id/reset-password</code> — Admin; Path <code>id</code>; สร้างรหัสผ่านชั่วคราวที่แสดงใน response เพียงครั้งเดียว</li>
+      <li><span class="method">PUT</span> <code>/users/me</code> — Login; JSON body: <code>fullName</code>, <code>email</code>, <code>phone</code>, <code>jobTitle</code>, <code>department</code></li>
+      <li><span class="method">POST</span> <code>/assessments</code> — Admin; JSON body:</li>
+    </ul>
+    <pre>{
+  "title": "ประเมินมาตรฐานประจำปี",
+  "department": "ฝ่ายพัฒนาระบบ",
+  "teacherId": 2,
+  "committeeId": 3,
+  "periodStart": "2026-01-01",
+  "periodEnd": "2026-12-31",
+  "status": "กำลังประเมิน",
+  "score": 85
+}</pre>
+    <ul>
+      <li><span class="method">PUT</span> <code>/assessments/:id</code> — Admin; Path <code>id</code> และ JSON body รูปแบบเดียวกับ POST</li>
+      <li><span class="method">DELETE</span> <code>/assessments/:id</code> — Admin; Path <code>id</code></li>
+      <li>ข้อมูลต้องมีชื่อ 3–120 ตัวอักษร, หน่วยงาน 2–100 ตัวอักษร, ครู/กรรมการที่ active และช่วงวันประเมินที่ถูกต้อง</li>
+    </ul>
+    <p class="muted">สถานะที่รองรับ: <code>รอดำเนินการ</code>, <code>กำลังประเมิน</code>, <code>เสร็จสิ้น</code>. คะแนนเป็นตัวเลือกและอยู่ระหว่าง 0–100</p>
+  </section>
+
+  <section>
+    <h2>หัวข้อ ตัวชี้วัด และการประเมิน</h2>
+    <ul>
+      <li><span class="method">GET</span> <code>/workflow/:assessmentId</code> — รายละเอียดหัวข้อ, ตัวชี้วัด, ความก้าวหน้า และข้อมูลตามบทบาทผู้ใช้</li>
+      <li><span class="method">GET</span> <code>/workflow/:assessmentId/report</code> — รายงานรายบุคคล พร้อมผลแยกตามกรรมการ</li>
+      <li><span class="method">POST</span> <code>/workflow/:assessmentId/topics</code> — Admin; Path <code>assessmentId</code>; JSON body: <code>name</code>, optional <code>description</code>, <code>sortOrder</code></li>
+      <li><span class="method">PUT</span> / <span class="method">DELETE</span> <code>/workflow/topics/:topicId</code> — Admin; Path <code>topicId</code>; PUT รับ body แบบเดียวกับสร้างหัวข้อ</li>
+      <li><span class="method">POST</span> <code>/workflow/topics/:topicId/indicators</code> — Admin; body: <code>name</code>, optional <code>description</code>, <code>weight</code> (มากกว่า 0–100), <code>evidenceRequirement</code>, <code>evaluationType</code> (<code>yes_no</code>/<code>scale_1_4</code>), <code>sortOrder</code></li>
+      <li><span class="method">PUT</span> / <span class="method">DELETE</span> <code>/workflow/indicators/:indicatorId</code> — Admin; Path <code>indicatorId</code>; PUT รับ body แบบเดียวกับสร้างตัวชี้วัด</li>
+      <li><span class="method">PUT</span> <code>/workflow/:assessmentId/committees</code> — Admin; JSON body: <code>committeeAssignments</code> array ของ <code>{ "committeeId": 3, "role": "chair|member" }</code>; ต้องมีประธานหนึ่งคน</li>
+      <li><span class="method">PUT</span> <code>/workflow/:assessmentId/self</code> — Teacher; JSON body <code>items</code> เป็น array: <code>indicatorId</code>, <code>score</code>, <code>comment</code>, <code>details</code></li>
+      <li><span class="method">PUT</span> <code>/workflow/:assessmentId/committee</code> — กรรมการที่ได้รับมอบหมาย; JSON body: <code>scores</code>, <code>overallComment</code>, <code>status</code> (<code>draft</code>/<code>submitted</code>); ก่อนยืนยันต้องให้คะแนนครบและแนบลายเซ็น</li>
+      <li><span class="method">POST</span> <code>/workflow/:assessmentId/signature</code> — กรรมการ; multipart field <code>file</code>; PNG/JPG ไม่เกิน 2 MB</li>
+      <li><span class="method">GET</span> <code>/workflow/:assessmentId/signature?committeeId=3</code> — Query <code>committeeId</code> ใช้ระบุกรรมการที่มีลายเซ็น</li>
+    </ul>
+    <p class="muted">มี/ไม่มี คิดเป็น 100%/0%; คะแนน 1–4 คิดเป็น score/4 และคำนวณผลถ่วงน้ำหนักจากน้ำหนักตัวชี้วัด</p>
+  </section>
+
+  <section>
+    <h2>เอกสารประกอบ</h2>
+    <ul>
+      <li><span class="method">POST</span> <code>/uploads</code> — multipart form-data: <code>assessmentId</code>, optional <code>indicatorId</code>, <code>file</code>; รับ PDF, PNG, JPG, DOCX ขนาดไม่เกิน 10 MB</li>
+      <li><span class="method">GET</span> <code>/uploads/:id</code> — ดาวน์โหลดไฟล์ โดยต้อง Login</li>
+      <li><span class="method">GET</span> <code>/health</code> — ตรวจการเชื่อมต่อฐานข้อมูล</li>
+    </ul>
+  </section>
+  <p class="muted">ข้อผิดพลาดตอบ HTTP status ที่เหมาะสม เช่น 400 ข้อมูลไม่ถูกต้อง, 401 ไม่ได้ Login, 403 ไม่มีสิทธิ์, 404 ไม่พบข้อมูล, 409 ข้อมูลซ้ำหรือสถานะไม่อนุญาต</p>
+</body>
+</html>

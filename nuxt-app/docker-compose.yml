@@ -1,0 +1,98 @@
+services:
+  database:
+    image: mysql:8.4
+    container_name: assessment-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: assessment_db
+      MYSQL_USER: assessment
+      MYSQL_PASSWORD: assessment_dev
+      MYSQL_ROOT_PASSWORD: root_dev
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: assessment-backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      PORT: 4000
+      FRONTEND_ORIGIN: http://localhost:3000
+      DATABASE_URL: mysql://assessment:assessment_dev@database:3306/assessment_db
+      JWT_SECRET: local-docker-development-secret-change-before-deploy-32
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: AdminPass123!
+      ADMIN_NAME: ผู้ดูแลระบบ
+      ADMIN_EMAIL: admin@example.com
+      TEACHER_USERNAME: teacher
+      TEACHER_PASSWORD: TeacherPass123!
+      TEACHER_NAME: ครูตัวอย่าง
+      TEACHER_EMAIL: teacher@example.com
+      COMMITTEE_USERNAME: committee
+      COMMITTEE_PASSWORD: CommitteePass123!
+      COMMITTEE_NAME: กรรมการตัวอย่าง
+      COMMITTEE_EMAIL: committee@example.com
+      UPLOAD_DIR: /app/backend/data/uploads
+    ports:
+      - "4000:4000"
+    volumes:
+      - assessment_uploads:/app/backend/data/uploads
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: assessment-frontend
+    restart: unless-stopped
+    environment:
+      NUXT_PUBLIC_API_BASE: http://localhost:4000
+      NITRO_HOST: 0.0.0.0
+      NITRO_PORT: 3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  phpmyadmin:
+    image: phpmyadmin:5-apache
+    container_name: assessment-phpmyadmin
+    restart: unless-stopped
+    environment:
+      PMA_HOST: database
+      PMA_PORT: 3306
+    ports:
+      - "5050:80"
+    depends_on:
+      database:
+        condition: service_healthy
+
+volumes:
+  mysql_data:
+  assessment_uploads:
